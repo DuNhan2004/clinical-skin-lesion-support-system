@@ -13,15 +13,12 @@ The pipeline processes images through four main stages:
 
 * **Preprocessing:** The system detects and removes dermatoscope borders. The cropped image is then padded onto a square canvas using the mean skin color to maintain the original aspect ratio without introducing artificial edges.
   
-  ![Artifact Removal Pipeline](figures/fig_artifact_pipeline.png)
   ![Preprocessing Visualization](figures/full_preprocess_visualization.png)
 
 * **Classification (Vision Transformer):** A Vision Transformer (`vit_base_patch16_384`) extracts features from the cropped image. A Cross-Layer Attention mechanism was implemented to fuse features from both shallow and deep transformer blocks.
 
 * **OOD Detection (ViM):** Before classification, the Virtual-logit Matching (ViM) algorithm calculates the geometric distance of the input features against the training data distribution. If the score falls below a set threshold, the system flags the lesion as "Unknown" (OOD) and halts automatic classification.
   
-  ![OOD Safety Mechanism](figures/fig_ood_safety.png)
-
 ## 2. Data Preparation
 
 The models were trained on specific subsets of public and clinical data:
@@ -30,7 +27,6 @@ The models were trained on specific subsets of public and clinical data:
 * **Classification:** Combined the ISIC 2019 and Derm12345 datasets. To address class imbalance, the majority class (Melanocytic Nevus) was undersampled by 40%, and minority classes were oversampled using data augmentation.
   
   ![Class Distribution](figures/class_distribution.png)
-  ![Major Classes](figures/fig_major_classes.png)
 
 * **OOD Evaluation:** The testing phase utilized an independent set of 8,238 images, which included 2,047 "Unknown" (UNK) samples to explicitly test the OOD detection threshold.
 
@@ -44,7 +40,7 @@ The evaluation highlights a specific trade-off between anomaly detection and ove
 
 * **OOD Detection Improvement:** The primary improvement in this project is the OOD sensitivity. The ViM framework successfully identified 644 out of 2,047 UNK samples (Recall: 0.315), providing a safety mechanism that standard softmax-based models lack.
   
-  ![Unknown Detected Grid](figures/unk_detected_grid.png)
+  ![OOD Safety Mechanism](figures/fig_ood_safety.png)
 
 * **Classification Accuracy Trade-off:** Enforcing a strict OOD rejection threshold lowered the overall Balanced Multiclass Accuracy to 0.5555. The system currently struggles to consistently classify specific minority classes, such as Actinic Keratosis (AK) and Squamous Cell Carcinoma (SCC).
 * **Future Work:** Further research is required to improve the overall classification accuracy and precision, particularly for underrepresented diseases, without compromising the OOD detection capabilities.
