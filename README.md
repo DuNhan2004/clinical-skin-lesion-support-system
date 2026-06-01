@@ -62,3 +62,4 @@ The system was packaged as a practical, offline application for clinical use:
 
 * **Human-in-the-Loop (HITL):** The interface allows physicians to manually redraw bounding boxes or override diagnoses. Manual adjustments trigger a background re-classification that updates in 40 milliseconds.
 * **Reporting:** The application can generate a standard PDF report combining the visual annotations and patient metadata.
+# clinical-skin-lesion-support-system
