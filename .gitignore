@@ -1,0 +1,37 @@
+# Virtual Environments
+.venv/
+venv/
+env/
+
+# IDE and Editor files
+.idea/
+.vscode/
+__pycache__/
+*.pyc
+
+# Logs and Checkpoints
+logs/
+checkpoints/
+weights/
+runs/
+*.log
+
+# Data
+data/
+!data/examples/
+
+# Databases
+*.db
+*.sqlite
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Large Model Weights
+*.safetensors
+*.bin
+models/llava-med-7b/
+
+# YOLO Dataset
+YOLO/yolo_dataset/
