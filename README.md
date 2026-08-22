@@ -1,4 +1,4 @@
-# Clinical Decision Support System for Skin Lesion Detection and Classification Using Edge Computing
+# Clinical Decision Support System for Skin Lesion Detection and Classification
 
 **Project Overview**
 This project presents an offline desktop application designed to assist in skin lesion diagnosis. The system is built to run locally on clinical hardware, which helps maintain patient data privacy (HIPAA/GDPR compliance) and avoids the latency of cloud-based APIs. The primary focus of this work is improving clinical safety through Out-of-Distribution (OOD) detection, allowing the system to flag unknown or unrepresented pathologies for manual review rather than forcing an incorrect classification.
