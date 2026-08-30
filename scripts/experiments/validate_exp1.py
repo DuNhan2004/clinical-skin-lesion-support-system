@@ -1,24 +1,24 @@
+import os
 import sys
-import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 
-import os
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+
+
+import numpy as np
 import torch
 import torch.nn.functional as F
-import numpy as np
-from sklearn.metrics import balanced_accuracy_score
 
 from config import Config
-from pipeline import get_standard_dataloaders, get_test_dataloader
 from models import Baseline1_Standard
+from pipeline import get_standard_dataloaders, get_test_dataloader
 from utils import print_evaluation_table
 
 
 # ==========================================
-# 1. HÀM TÌM THRESHOLD CHO UNK (TỪ TẬP VAL)
+# 1. FUNCTION TO FIND THRESHOLD FOR UNK (FROM VAL SET)
 # ==========================================
 def compute_unk_threshold_softmax(val_loader, model, device):
-    print("\n⏳ Đang trích xuất Softmax Scores từ tập Validation...")
+    print("\nExtracting Softmax Scores from Validation set...")
     model.eval()
     val_scores = []
 
@@ -31,16 +31,16 @@ def compute_unk_threshold_softmax(val_loader, model, device):
             val_scores.extend(max_probs.cpu().numpy())
 
     # threshold = np.percentile(val_scores, 5)
-    # print(f"🎯 UNK Threshold (5th Percentile): {threshold:.4f}")
+    # print(f"UNK Threshold (5th Percentile): {threshold:.4f}")
     # return threshold
     return 0.0
 
 
 # ==========================================
-# 3. HÀM INFERENCE CHO TEST SET
+# 3. INFERENCE FUNCTION FOR TEST SET
 # ==========================================
 def inference_test_with_unk(test_loader, model, threshold, device):
-    print("\n🚀 Bắt đầu Inference trên tập Test...")
+    print("\nStarting Inference on Test set...")
     model.eval()
     all_preds, all_trues, all_probs = [], [], []
 
@@ -67,7 +67,7 @@ def inference_test_with_unk(test_loader, model, threshold, device):
 
                 final_pred = preds[i].item()
                 all_preds.append(final_pred)
-                
+
                 # prob_vector.append(unk_prob)
 
                 prob_vector = np.array(prob_vector)
@@ -81,25 +81,27 @@ def inference_test_with_unk(test_loader, model, threshold, device):
 # 4. MAIN RUNNER
 # ==========================================
 def run_evaluation():
-    print(f"Đang sử dụng thiết bị: {Config.DEVICE}")
+    print(f"Using device: {Config.DEVICE}")
 
     _, val_loader = get_standard_dataloaders()
     test_loader = get_test_dataloader()
 
     model = Baseline1_Standard(num_classes=9).to(Config.DEVICE)
 
-    weight_path = os.path.join(Config.CHECKPOINT_DIR, 'EXP1_Baseline_best.pth')
+    weight_path = os.path.join(Config.CHECKPOINT_DIR, "EXP1_Baseline_best.pth")
 
     if os.path.exists(weight_path):
         checkpoint = torch.load(weight_path, map_location=Config.DEVICE, weights_only=True)
-        model.load_state_dict(checkpoint['model_state_dict'])
-        print("✅ Đã load pre-trained weights.")
+        model.load_state_dict(checkpoint["model_state_dict"])
+        print("Loaded pre-trained weights.")
     else:
-        print("⚠️ Chưa có file weights, đang chạy bằng Random Weights.")
+        print("No weights file found, running with Random Weights.")
 
     # unk_threshold = compute_unk_threshold_softmax(val_loader, model, Config.DEVICE)
     unk_threshold = 0.0
-    y_true, y_pred, y_probs = inference_test_with_unk(test_loader, model, unk_threshold, Config.DEVICE)
+    y_true, y_pred, y_probs = inference_test_with_unk(
+        test_loader, model, unk_threshold, Config.DEVICE
+    )
     print_evaluation_table(y_true, y_pred, y_probs, exp_title="EVALUATION METRICS - EXP1")
 
 

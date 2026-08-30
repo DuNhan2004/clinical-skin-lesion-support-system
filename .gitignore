@@ -16,6 +16,12 @@ weights/
 runs/
 *.log
 
+# Desktop build outputs and local runtime weights
+build/
+dist/
+Output/
+lesion_model_12_gpu-3/
+
 # Data
 data/
 !data/examples/
@@ -23,6 +29,10 @@ data/
 # Databases
 *.db
 *.sqlite
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
 
 # System files
 .DS_Store

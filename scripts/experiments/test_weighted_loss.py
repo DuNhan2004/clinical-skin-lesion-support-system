@@ -1,9 +1,12 @@
-import sys
 import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
+import sys
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
 
 import torch
+
 from utils import compute_class_weights
+
 
 def main():
     print("========================================")
@@ -39,8 +42,9 @@ def main():
     print(f"Tensor passed to PyTorch: {weights_tensor}")
 
     # 5. PyTorch Integration
-    criterion = torch.nn.CrossEntropyLoss(weight=weights_tensor)
+    torch.nn.CrossEntropyLoss(weight=weights_tensor)
     print("\n[SUCCESS] Successfully created torch.nn.CrossEntropyLoss with the computed weights!")
+
 
 if __name__ == "__main__":
     main()

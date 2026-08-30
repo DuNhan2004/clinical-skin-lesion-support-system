@@ -1,81 +1,95 @@
 import os
+import random
+
+import albumentations as A
 import cv2
 import numpy as np
 import pandas as pd
 import torch
-import random
-from torch.utils.data import Dataset, DataLoader
-import albumentations as A
 from albumentations.pytorch import ToTensorV2
+from torch.utils.data import DataLoader, Dataset
+
 from config import Config
 
+
 # --------------------------
-# 2. HÀM TIỀN XỬ LÝ CỐT LÕI (DÙNG CHUNG)
+# 2. CORE PREPROCESSING FUNCTION (SHARED)
 # --------------------------
-def process_and_smart_resize(img_np, target_size=384, threshold=20, erosion_iters=9, blur_kernel=31,
-                             corner_size_ratio=0.05, corner_black_thresh=0.6):
+def process_and_smart_resize(
+    img_np,
+    target_size=384,
+    threshold=20,
+    erosion_iters=9,
+    blur_kernel=31,
+    corner_size_ratio=0.05,
+    corner_black_thresh=0.6,
+):
     """
-    Kiểm tra viền đen (scope) bằng cách quét 4 góc ảnh.
-    Tránh việc nhận diện nhầm khối u đen ở giữa ảnh thành viền scope.
+    Check for black border (scope) by scanning the 4 corners of the image.
+    Avoid misidentifying a black tumor in the center of the image as a scope border.
     """
     h_orig, w_orig = img_np.shape[:2]
     gray = cv2.cvtColor(img_np, cv2.COLOR_RGB2GRAY)
 
-    # 1. Tạo mask thô để tách nền đen và vùng da
+    # 1. Create a rough mask to separate black background and skin area
     _, rough_mask = cv2.threshold(gray, threshold, 255, cv2.THRESH_BINARY)
 
-    # 2. KIỂM TRA 4 GÓC (CORNER CHECK)
-    # Kích thước vùng kiểm tra ở mỗi góc (ví dụ: 5% kích thước ảnh)
+    # 2. CORNER CHECK
+    # Size of the check area at each corner (e.g., 5% of image size)
     ch = max(1, int(h_orig * corner_size_ratio))
     cw = max(1, int(w_orig * corner_size_ratio))
 
-    # Cắt 4 góc từ rough_mask
+    # Crop 4 corners from rough_mask
     corners = [
-        rough_mask[0:ch, 0:cw],  # Góc trên-trái (Top-Left)
-        rough_mask[0:ch, w_orig - cw:w_orig],  # Góc trên-phải (Top-Right)
-        rough_mask[h_orig - ch:h_orig, 0:cw],  # Góc dưới-trái (Bottom-Left)
-        rough_mask[h_orig - ch:h_orig, w_orig - cw:w_orig]  # Góc dưới-phải (Bottom-Right)
+        rough_mask[0:ch, 0:cw],  # Top-Left corner
+        rough_mask[0:ch, w_orig - cw : w_orig],  # Top-Right corner
+        rough_mask[h_orig - ch : h_orig, 0:cw],  # Bottom-Left corner
+        rough_mask[h_orig - ch : h_orig, w_orig - cw : w_orig],  # Bottom-Right corner
     ]
 
     black_corners_count = 0
     for corner in corners:
-        # Giá trị 0 trong rough_mask tương đương với pixel đen
+        # Value 0 in rough_mask is equivalent to black pixel
         black_pixels = np.sum(corner == 0)
         total_pixels = ch * cw
 
-        # Nếu góc này chứa nhiều hơn corner_black_thresh (vd: 60%) là màu đen
+        # If this corner contains more than corner_black_thresh (e.g., 60%) black pixels
         if (black_pixels / total_pixels) > corner_black_thresh:
             black_corners_count += 1
 
-    # Nếu có ít nhất 3 góc bị đen, ta khẳng định đây là viền scope
+    # If at least 3 corners are black, we assert this is a scope border
     has_scope = black_corners_count >= 3
 
     # ==========================================
-    # TRƯỜNG HỢP 1: KHÔNG CÓ VIỀN ĐEN (NO SCOPE)
+    # CASE 1: NO BLACK BORDER (NO SCOPE)
     # ==========================================
     if not has_scope:
-        # Tính mean color của toàn bộ ảnh
+        # Calculate mean color of the whole image
         mean_val = img_np.mean(axis=(0, 1)).astype(np.uint8)
 
-        # Tìm cạnh lớn nhất để tạo canvas vuông
+        # Find the largest edge to create a square canvas
         max_dim = max(h_orig, w_orig)
         square_canvas = np.full((max_dim, max_dim, 3), mean_val, dtype=np.uint8)
 
-        # Căn giữa ảnh gốc vào canvas vuông
+        # Center the original image on the square canvas
         y_offset = (max_dim - h_orig) // 2
         x_offset = (max_dim - w_orig) // 2
-        square_canvas[y_offset:y_offset + h_orig, x_offset:x_offset + w_orig] = img_np
+        square_canvas[y_offset : y_offset + h_orig, x_offset : x_offset + w_orig] = img_np
 
-        # Resize mượt mà
+        # Smooth resize
         if max_dim > target_size:
-            final_img = cv2.resize(square_canvas, (target_size, target_size), interpolation=cv2.INTER_AREA)
+            final_img = cv2.resize(
+                square_canvas, (target_size, target_size), interpolation=cv2.INTER_AREA
+            )
         else:
-            final_img = cv2.resize(square_canvas, (target_size, target_size), interpolation=cv2.INTER_CUBIC)
+            final_img = cv2.resize(
+                square_canvas, (target_size, target_size), interpolation=cv2.INTER_CUBIC
+            )
 
         return final_img
 
     # ==========================================
-    # TRƯỜNG HỢP 2: CÓ VIỀN ĐEN (HAS SCOPE)
+    # CASE 2: HAS BLACK BORDER (HAS SCOPE)
     # ==========================================
     contours, _ = cv2.findContours(rough_mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     solid_mask = np.zeros_like(rough_mask)
@@ -85,8 +99,8 @@ def process_and_smart_resize(img_np, target_size=384, threshold=20, erosion_iter
         cv2.drawContours(solid_mask, [largest_contour], 0, 255, -1)
         x, y, w, h = cv2.boundingRect(largest_contour)
 
-        img_cropped = img_np[y:y + h, x:x + w]
-        mask_cropped = solid_mask[y:y + h, x:x + w]
+        img_cropped = img_np[y : y + h, x : x + w]
+        mask_cropped = solid_mask[y : y + h, x : x + w]
     else:
         img_cropped = img_np.copy()
         mask_cropped = solid_mask.copy()
@@ -106,7 +120,9 @@ def process_and_smart_resize(img_np, target_size=384, threshold=20, erosion_iter
     alpha = cv2.GaussianBlur(eroded_mask, (blur_kernel, blur_kernel), 0)
     alpha_3d = np.expand_dims(alpha.astype(float) / 255.0, axis=-1)
 
-    blended_cropped = (img_cropped.astype(float) * alpha_3d) + (mean_canvas.astype(float) * (1.0 - alpha_3d))
+    blended_cropped = (img_cropped.astype(float) * alpha_3d) + (
+        mean_canvas.astype(float) * (1.0 - alpha_3d)
+    )
     blended_cropped = blended_cropped.astype(np.uint8)
 
     h_c, w_c = blended_cropped.shape[:2]
@@ -115,38 +131,45 @@ def process_and_smart_resize(img_np, target_size=384, threshold=20, erosion_iter
     square_canvas = np.full((max_dim, max_dim, 3), mean_val, dtype=np.uint8)
     y_offset = (max_dim - h_c) // 2
     x_offset = (max_dim - w_c) // 2
-    square_canvas[y_offset:y_offset + h_c, x_offset:x_offset + w_c] = blended_cropped
+    square_canvas[y_offset : y_offset + h_c, x_offset : x_offset + w_c] = blended_cropped
 
     if max_dim > target_size:
-        final_img = cv2.resize(square_canvas, (target_size, target_size), interpolation=cv2.INTER_AREA)
+        final_img = cv2.resize(
+            square_canvas, (target_size, target_size), interpolation=cv2.INTER_AREA
+        )
     else:
-        final_img = cv2.resize(square_canvas, (target_size, target_size), interpolation=cv2.INTER_CUBIC)
+        final_img = cv2.resize(
+            square_canvas, (target_size, target_size), interpolation=cv2.INTER_CUBIC
+        )
 
     return final_img
 
+
 # --------------------------
-# 3. TRANSFORMS CHO PYTORCH
+# 3. PYTORCH TRANSFORMS
 # --------------------------
 def get_transforms():
-    """Chỉ thực hiện chuẩn hóa vì ảnh đã được xử lý và augment sẵn trên ổ cứng"""
-    return A.Compose([
-        A.Resize(Config.IMG_SIZE, Config.IMG_SIZE),
-        A.Normalize(mean=Config.MEAN, std=Config.STD),
-        ToTensorV2()
-    ])
+    """Only perform normalization because images are already processed and augmented on disk"""
+    return A.Compose(
+        [
+            A.Resize(Config.IMG_SIZE, Config.IMG_SIZE),
+            A.Normalize(mean=Config.MEAN, std=Config.STD),
+            ToTensorV2(),
+        ]
+    )
 
 
 # --------------------------
 # 4. DATASET CLASS
 # --------------------------
 class ISICDataset(Dataset):
-    def __init__(self, df, img_dir, split='train'):
+    def __init__(self, df, img_dir, split="train"):
         self.img_dir = img_dir
         self.split = split
-        self.img_col = 'image' if 'image' in df.columns else df.columns[0]
+        self.img_col = "image" if "image" in df.columns else df.columns[0]
         self.class_cols = [col for col in df.columns if col != self.img_col]
 
-        # Load thẳng CSV, không cần undersample ở đây nữa vì đã làm lúc tạo Offline Dataset
+        # Load CSV directly, no need to undersample here as it was done when creating Offline Dataset
         self.df = df.reset_index(drop=True)
         self.transform = get_transforms()
 
@@ -160,17 +183,18 @@ class ISICDataset(Dataset):
 
         image = cv2.imread(img_path)
         if image is None:
-            raise FileNotFoundError(f"Không thể đọc ảnh: {img_path}")
+            raise FileNotFoundError(f"Cannot read image: {img_path}")
         image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
         class_values = row[self.class_cols]
         label_str = class_values.idxmax()
 
         augmented = self.transform(image=image)
-        image_tensor = augmented['image']
+        image_tensor = augmented["image"]
 
-        # Trả về img_path (chuỗi) thay vì ảnh gốc (numpy) để tránh lỗi DataLoader Collate
+        # Return img_path (string) instead of original image (numpy) to avoid DataLoader Collate error
         return image_tensor, label_str, img_path
+
 
 # --------------------------
 # 5. DATA LOADER HELPERS
@@ -180,14 +204,17 @@ def seed_worker(worker_id):
     np.random.seed(worker_seed)
     random.seed(worker_seed)
 
-def get_standard_dataloaders(base_data_dir=Config.BASE_DATA_DIR, batch_size=Config.BATCH_SIZE, num_workers=Config.NUM_WORKERS):
-    """Tạo DataLoader chuẩn cho Train và Validation (dùng cho Baseline 1 & 2)"""
+
+def get_standard_dataloaders(
+    base_data_dir=Config.BASE_DATA_DIR, batch_size=Config.BATCH_SIZE, num_workers=Config.NUM_WORKERS
+):
+    """Create standard DataLoader for Train and Validation (used for Baseline 1 & 2)"""
     g = torch.Generator()
     g.manual_seed(42)
 
     # Load Train
     df_train = pd.read_csv(os.path.join(base_data_dir, "train", "train.csv"))
-    train_dataset = ISICDataset(df_train, os.path.join(base_data_dir, "train"), split='train')
+    train_dataset = ISICDataset(df_train, os.path.join(base_data_dir, "train"), split="train")
     train_loader = DataLoader(
         train_dataset,
         batch_size=batch_size,
@@ -196,11 +223,11 @@ def get_standard_dataloaders(base_data_dir=Config.BASE_DATA_DIR, batch_size=Conf
         persistent_workers=True,
         pin_memory=True,
         worker_init_fn=seed_worker,
-        generator=g
+        generator=g,
     )
     # Load Val
     df_val = pd.read_csv(os.path.join(base_data_dir, "val", "val.csv"))
-    val_dataset = ISICDataset(df_val, os.path.join(base_data_dir, "val"), split='val')
+    val_dataset = ISICDataset(df_val, os.path.join(base_data_dir, "val"), split="val")
     val_loader = DataLoader(
         val_dataset,
         batch_size=batch_size,
@@ -209,18 +236,21 @@ def get_standard_dataloaders(base_data_dir=Config.BASE_DATA_DIR, batch_size=Conf
         persistent_workers=True,
         pin_memory=True,
         worker_init_fn=seed_worker,
-        generator=g
+        generator=g,
     )
-    
+
     return train_loader, val_loader
 
-def get_test_dataloader(base_data_dir=Config.BASE_DATA_DIR, batch_size=Config.BATCH_SIZE, num_workers=Config.NUM_WORKERS):
-    """Tạo DataLoader chuẩn cho Test (dùng cho Baseline 1 & 2)"""
+
+def get_test_dataloader(
+    base_data_dir=Config.BASE_DATA_DIR, batch_size=Config.BATCH_SIZE, num_workers=Config.NUM_WORKERS
+):
+    """Create standard DataLoader for Test (used for Baseline 1 & 2)"""
     g = torch.Generator()
     g.manual_seed(42)
 
     df_test = pd.read_csv(os.path.join(base_data_dir, "test", "test.csv"))
-    test_dataset = ISICDataset(df_test, os.path.join(base_data_dir, "test"), split='test')
+    test_dataset = ISICDataset(df_test, os.path.join(base_data_dir, "test"), split="test")
     test_loader = DataLoader(
         test_dataset,
         batch_size=batch_size,
@@ -229,6 +259,6 @@ def get_test_dataloader(base_data_dir=Config.BASE_DATA_DIR, batch_size=Config.BA
         persistent_workers=True,
         pin_memory=True,
         worker_init_fn=seed_worker,
-        generator=g
+        generator=g,
     )
     return test_loader

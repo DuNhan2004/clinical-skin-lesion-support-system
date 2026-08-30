@@ -1,7 +1,6 @@
 import os
-import shutil
+
 import cv2
-import pandas as pd
 from tqdm import tqdm
 from ultralytics import YOLO
 
@@ -13,7 +12,7 @@ SOURCE_ROOT = r"E:\pre-thesis\data\2019\derm12345\images"
 DEST_ROOT = r"E:\pre-thesis\data\2019\derm12345\images_cropped"
 
 # Path to your trained YOLO model
-MODEL_PATH = fr'C:\Users\DuNhan\PycharmProjects\ContrastiveModel\runs\detect\runs\isic_final\lesion_model_12_gpu-3\weights\best.pt'
+MODEL_PATH = r"C:\Users\DuNhan\PycharmProjects\ContrastiveModel\runs\detect\runs\isic_final\lesion_model_12_gpu-3\weights\best.pt"
 
 # Settings
 PADDING = 0.05  # Add 10% context around the lesion
@@ -77,7 +76,7 @@ def crop_and_save(model, img_path, save_path):
 
 
 def main():
-    print(f"--- YOLO Pre-processing (Cropping) ---")
+    print("--- YOLO Pre-processing (Cropping) ---")
     print(f"Model: {MODEL_PATH}")
     print(f"Source: {SOURCE_ROOT}")
     print(f"Destination: {DEST_ROOT}")
@@ -101,8 +100,10 @@ def main():
     os.makedirs(DEST_ROOT, exist_ok=True)
 
     # Get list of images
-    image_files = [f for f in os.listdir(SOURCE_ROOT) if f.lower().endswith(('.jpg', '.jpeg', '.png'))]
-    
+    image_files = [
+        f for f in os.listdir(SOURCE_ROOT) if f.lower().endswith((".jpg", ".jpeg", ".png"))
+    ]
+
     if len(image_files) == 0:
         print("No images found in the source directory.")
         return
@@ -114,7 +115,7 @@ def main():
         crop_and_save(model, src_path, dest_path)
 
     print("\n" + "=" * 40)
-    print(f"Preprocessing Complete!")
+    print("Preprocessing Complete!")
     print(f"New Cropped Dataset is ready at: {DEST_ROOT}")
 
 

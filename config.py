@@ -1,20 +1,24 @@
 import os
+
 import torch
+
 
 class Config:
     # --------------------------
     # CORE PATHS
     # --------------------------
     # Directory containing global data for the entire project
-    BASE_DATA_DIR = r"/media/dunhan/Extreme SSD/pre-thesis/data/2019/dataset_33545_2018_8238_UNK_cropped"
-    
+    BASE_DATA_DIR = (
+        r"/media/dunhan/Extreme SSD/pre-thesis/data/2019/dataset_33545_2018_8238_UNK_cropped"
+    )
+
     CHECKPOINT_DIR = "checkpoints"
     LOG_DIR = "logs"
 
     # --------------------------
     # CLASS DEFINITIONS
     # --------------------------
-    CLASS_NAMES = ['MEL', 'NV', 'BCC', 'AK', 'BKL', 'DF', 'VASC', 'SCC', 'UNK']
+    CLASS_NAMES = ["MEL", "NV", "BCC", "AK", "BKL", "DF", "VASC", "SCC", "UNK"]
     CLASS_MAP = {name: idx for idx, name in enumerate(CLASS_NAMES)}
 
     # --------------------------
@@ -27,8 +31,8 @@ class Config:
     # --------------------------
     # HARDWARE & TRAINING PARAMS
     # --------------------------
-    DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    
+    DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
     # Data Loader config (Optimized to prevent RAM overflow)
     BATCH_SIZE = 24
     NUM_WORKERS = 10
@@ -41,20 +45,20 @@ class Config:
     # EXPERIMENT SPECIFIC PARAMS
     # --------------------------
     EXP1_EPOCHS = 40
-    
-    EXP5_EPOCHS = 25  # Cập nhật cho đúng logic của bạn
-    EXP6_EPOCHS = 30  # EXP6 có thêm Cross-Attention nên có thể cần hội tụ lâu hơn 1 chút
-    
-    # Thêm cấu hình cho EXP7
+
+    EXP5_EPOCHS = 25  # Update for correct logic
+    EXP6_EPOCHS = 30  # EXP6 has Cross-Attention so it may need slightly longer to converge
+
+    # Add config for EXP7
     EXP7_EPOCHS = 25
-    EXP7_ALPHA = 1.0  # Hệ số cân bằng giữa CE Loss và BCE Loss
-    
-    # Thêm cấu hình cho EXP8
+    EXP7_ALPHA = 1.0  # Balance coefficient between CE Loss and BCE Loss
+
+    # Add config for EXP8
     EXP8_EPOCHS = 25
-    
+
     EXP2_EPOCHS = 25
     EXP2_MARGIN = 0.5
-    
+
     EXP3_EPOCHS = 50
     EXP3_WEIGHT_DECAY = 1e-4
     EXP3_BATCH_SIZE = 20
@@ -68,7 +72,9 @@ class Config:
     @classmethod
     def set_global_seed(cls, seed=42):
         import random
+
         import numpy as np
+
         random.seed(seed)
         np.random.seed(seed)
         torch.manual_seed(seed)
@@ -77,5 +83,6 @@ class Config:
             torch.cuda.manual_seed_all(seed)
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
+
 
 Config.set_global_seed(42)

@@ -1,11 +1,11 @@
-import os
 import glob
-import yaml
-import numpy as np
+import os
+import zipfile  # <--- Added for zipping
+
 import pandas as pd
+import yaml
 from PIL import Image
 from tqdm import tqdm
-import zipfile  # <--- Added for zipping
 
 # --- CONFIGURATION ---
 BASE_PATH = r"E:\pre-thesis\data\2018\task1-2"
@@ -13,34 +13,28 @@ DEST_DIR = os.path.abspath("./yolo_dataset")
 ZIP_NAME = "yolo_dataset.zip"  # Name of the output zip file
 
 # Define the 5 specific attributes for Task 2
-ATTRIBUTES = [
-    "globules",
-    "milia_like_cyst",
-    "negative_network",
-    "pigment_network",
-    "streaks"
-]
+ATTRIBUTES = ["globules", "milia_like_cyst", "negative_network", "pigment_network", "streaks"]
 
 # 1. PATHS DEFINITION
 DIRS = {
-    'train': {
-        'imgs': os.path.join(BASE_PATH, "train/ISIC2018_Task1-2_Training_Input"),
-        'lbls': os.path.join(BASE_PATH, "train/ISIC2018_Task1_Training_YOLO_Label"),
-        'masks': os.path.join(BASE_PATH, "train/ISIC2018_Task1_Training_GroundTruth"),
-        'attrs': os.path.join(BASE_PATH, "train/ISIC2018_Task2_Training_GroundTruth_v3")
+    "train": {
+        "imgs": os.path.join(BASE_PATH, "train/ISIC2018_Task1-2_Training_Input"),
+        "lbls": os.path.join(BASE_PATH, "train/ISIC2018_Task1_Training_YOLO_Label"),
+        "masks": os.path.join(BASE_PATH, "train/ISIC2018_Task1_Training_GroundTruth"),
+        "attrs": os.path.join(BASE_PATH, "train/ISIC2018_Task2_Training_GroundTruth_v3"),
     },
-    'val': {
-        'imgs': os.path.join(BASE_PATH, "validate/ISIC2018_Task1-2_Validation_Input"),
-        'lbls': os.path.join(BASE_PATH, "validate/ISIC2018_Task1_Validation_YOLO_Label"),
-        'masks': os.path.join(BASE_PATH, "validate/ISIC2018_Task1_Validation_GroundTruth"),
-        'attrs': os.path.join(BASE_PATH, "validate/ISIC2018_Task2_Validation_GroundTruth")
+    "val": {
+        "imgs": os.path.join(BASE_PATH, "validate/ISIC2018_Task1-2_Validation_Input"),
+        "lbls": os.path.join(BASE_PATH, "validate/ISIC2018_Task1_Validation_YOLO_Label"),
+        "masks": os.path.join(BASE_PATH, "validate/ISIC2018_Task1_Validation_GroundTruth"),
+        "attrs": os.path.join(BASE_PATH, "validate/ISIC2018_Task2_Validation_GroundTruth"),
     },
-    'test': {
-        'imgs': os.path.join(BASE_PATH, "test/ISIC2018_Task1-2_Test_Input"),
-        'lbls': os.path.join(BASE_PATH, "test/ISIC2018_Task1_Test_YOLO_Label"),
-        'masks': os.path.join(BASE_PATH, "test/ISIC2018_Task1_Test_GroundTruth"),
-        'attrs': os.path.join(BASE_PATH, "test/ISIC2018_Task2_Test_GroundTruth")
-    }
+    "test": {
+        "imgs": os.path.join(BASE_PATH, "test/ISIC2018_Task1-2_Test_Input"),
+        "lbls": os.path.join(BASE_PATH, "test/ISIC2018_Task1_Test_YOLO_Label"),
+        "masks": os.path.join(BASE_PATH, "test/ISIC2018_Task1_Test_GroundTruth"),
+        "attrs": os.path.join(BASE_PATH, "test/ISIC2018_Task2_Test_GroundTruth"),
+    },
 }
 
 
@@ -80,14 +74,16 @@ def create_attribute_csv(attr_dir, img_dir, output_csv_path):
         print("   Attribute folder missing, skipping CSV generation.")
         return
 
-    image_files = glob.glob(os.path.join(img_dir, "*.jpg")) + glob.glob(os.path.join(img_dir, "*.jpeg"))
+    image_files = glob.glob(os.path.join(img_dir, "*.jpg")) + glob.glob(
+        os.path.join(img_dir, "*.jpeg")
+    )
     image_ids = [os.path.splitext(os.path.basename(f))[0] for f in image_files]
     image_ids.sort()
 
     data = []
 
     for img_id in tqdm(image_ids, desc="Scanning Masks"):
-        row = {'image': img_id}
+        row = {"image": img_id}
 
         for attr in ATTRIBUTES:
             mask_name = f"{img_id}_attribute_{attr}.png"
@@ -99,7 +95,8 @@ def create_attribute_csv(attr_dir, img_dir, output_csv_path):
                     with Image.open(mask_path) as img:
                         extrema = img.getextrema()
                         if isinstance(extrema, tuple):
-                            if extrema[1] > 0: label = 1
+                            if extrema[1] > 0:
+                                label = 1
                         elif extrema > 0:
                             label = 1
                 except Exception as e:
@@ -110,7 +107,7 @@ def create_attribute_csv(attr_dir, img_dir, output_csv_path):
         data.append(row)
 
     df = pd.DataFrame(data)
-    cols = ['image'] + ATTRIBUTES
+    cols = ["image"] + ATTRIBUTES
     df = df[cols]
     df.to_csv(output_csv_path, index=False)
     print(f"Saved CSV: {output_csv_path} ({len(df)} rows)")
@@ -125,7 +122,7 @@ def zip_dataset(source_dir, output_filename):
     print(f"Zipping dataset into {output_filename}...")
 
     # Use ZIP_DEFLATED for compression
-    with zipfile.ZipFile(output_filename, 'w', zipfile.ZIP_DEFLATED) as zipf:
+    with zipfile.ZipFile(output_filename, "w", zipfile.ZIP_DEFLATED) as zipf:
         # Walk through the directory
         for root, dirs, files in os.walk(source_dir):
             for file in tqdm(files, desc=f"Zipping {os.path.basename(root)}", leave=False):
@@ -139,7 +136,7 @@ def zip_dataset(source_dir, output_filename):
                 # effectively copying the real data into the zip.
                 zipf.write(file_path, arcname)
 
-    print(f"✅ Zip created successfully: {os.path.abspath(output_filename)}")
+    print(f"Zip created successfully: {os.path.abspath(output_filename)}")
     # Print size in GB
     size_gb = os.path.getsize(output_filename) / (1024 * 1024 * 1024)
     print(f"   File Size: {size_gb:.2f} GB")
@@ -148,7 +145,7 @@ def zip_dataset(source_dir, output_filename):
 def main():
     print("Setting up Full Dataset (Task 1 + Task 2)...")
 
-    for split in ['train', 'val', 'test']:
+    for split in ["train", "val", "test"]:
         print(f"\n--- Processing {split.upper()} ---")
 
         dest_imgs = os.path.join(DEST_DIR, split, "images")
@@ -156,10 +153,10 @@ def main():
         dest_masks = os.path.join(DEST_DIR, split, "masks")
         dest_attrs = os.path.join(DEST_DIR, split, "attributes")
 
-        link_files(DIRS[split]['imgs'], dest_imgs, ["*.jpg", "*.png", "*.jpeg"])
-        link_files(DIRS[split]['lbls'], dest_lbls, "*.txt")
-        link_files(DIRS[split]['masks'], dest_masks, "*.png")
-        link_files(DIRS[split]['attrs'], dest_attrs, "*.png")
+        link_files(DIRS[split]["imgs"], dest_imgs, ["*.jpg", "*.png", "*.jpeg"])
+        link_files(DIRS[split]["lbls"], dest_lbls, "*.txt")
+        link_files(DIRS[split]["masks"], dest_masks, "*.png")
+        link_files(DIRS[split]["attrs"], dest_attrs, "*.png")
 
         csv_name = f"ISIC2018_Task2_{split}_GroundTruth.csv"
         csv_path = os.path.join(DEST_DIR, split, csv_name)
@@ -167,16 +164,16 @@ def main():
 
     # Generate basic yaml for YOLO
     yaml_content = {
-        'path': DEST_DIR,
-        'train': 'train/images',
-        'val': 'val/images',
-        'test': 'test/images',
-        'nc': 1,
-        'names': ['lesion']
+        "path": DEST_DIR,
+        "train": "train/images",
+        "val": "val/images",
+        "test": "test/images",
+        "nc": 1,
+        "names": ["lesion"],
     }
 
     yaml_path = os.path.join(DEST_DIR, "isic.yaml")  # Put yaml INSIDE the folder to be zipped
-    with open(yaml_path, 'w') as f:
+    with open(yaml_path, "w") as f:
         yaml.dump(yaml_content, f, default_flow_style=False)
 
     print("-" * 40)

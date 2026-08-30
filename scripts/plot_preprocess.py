@@ -1,13 +1,15 @@
+import os
+
+import albumentations as A
 import cv2
 import matplotlib.pyplot as plt
-import albumentations as A
-from albumentations.pytorch import ToTensorV2
 import numpy as np
-import os
+from albumentations.pytorch import ToTensorV2
+
 
 def plot_preprocessing():
     image_path = "/media/dunhan/Extreme SSD/pre-thesis/data/2019/dataset_22798_2533_8238_UNK_cropped/train/ISIC_0000277.jpg"
-    
+
     if not os.path.exists(image_path):
         print(f"Error: Image not found at {image_path}")
         return
@@ -17,15 +19,17 @@ def plot_preprocessing():
     image_rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
     # Define the transform as used in app/inference.py
-    transform = A.Compose([
-        A.Resize(384, 384),
-        A.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
-        ToTensorV2()
-    ])
+    transform = A.Compose(
+        [
+            A.Resize(384, 384),
+            A.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+            ToTensorV2(),
+        ]
+    )
 
     # Apply transform
     transformed = transform(image=image_rgb)
-    tensor_img = transformed['image']
+    tensor_img = transformed["image"]
 
     # Denormalize for visualization
     # We want to show what the model actually "sees", but mapped back to 0-1 for matplotlib
@@ -44,20 +48,25 @@ def plot_preprocessing():
 
     # Original Image
     axes[0].imshow(image_rgb)
-    axes[0].set_title(f'Original Cropped Image\nOriginal Shape: {image_rgb.shape}', fontsize=12)
-    axes[0].axis('off')
+    axes[0].set_title(f"Original Cropped Image\nOriginal Shape: {image_rgb.shape}", fontsize=12)
+    axes[0].axis("off")
 
     # Preprocessed Image
     axes[1].imshow(denormalized_img)
-    axes[1].set_title(f'After Preprocessing (Resize + Normalize)\nTensor Shape: {tensor_img.shape}', fontsize=12)
-    axes[1].axis('off')
+    axes[1].set_title(
+        f"After Preprocessing (Resize + Normalize)\nTensor Shape: {tensor_img.shape}", fontsize=12
+    )
+    axes[1].axis("off")
 
-    plt.suptitle(f"Preprocessing Pipeline Visualization\n{os.path.basename(image_path)}", fontsize=14, y=0.98)
+    plt.suptitle(
+        f"Preprocessing Pipeline Visualization\n{os.path.basename(image_path)}", fontsize=14, y=0.98
+    )
     plt.tight_layout()
-    
-    output_path = 'preprocess_visualization.png'
+
+    output_path = "preprocess_visualization.png"
     plt.savefig(output_path, dpi=300)
     print(f"Plot saved to {output_path}")
+
 
 if __name__ == "__main__":
     plot_preprocessing()

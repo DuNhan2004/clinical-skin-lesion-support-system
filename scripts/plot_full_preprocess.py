@@ -1,19 +1,22 @@
-import cv2
-import matplotlib.pyplot as plt
-import numpy as np
 import os
 import sys
 
+import cv2
+import matplotlib.pyplot as plt
+import numpy as np
+
 # Add parent directory to path so we can import from pipeline.py
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from pipeline import process_and_smart_resize
-from config import Config
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 import albumentations as A
 from albumentations.pytorch import ToTensorV2
 
+from config import Config
+from pipeline import process_and_smart_resize
+
+
 def plot_full_preprocessing():
     image_path = "/media/dunhan/Extreme SSD/pre-thesis/data/2019/dataset_22798_2533_8238_UNK_cropped/train/ISIC_0000277.jpg"
-    
+
     if not os.path.exists(image_path):
         print(f"Error: Image not found at {image_path}")
         return
@@ -26,14 +29,16 @@ def plot_full_preprocessing():
     smart_resized_img = process_and_smart_resize(image_rgb, target_size=Config.IMG_SIZE)
 
     # 3. Pytorch Transforms (The online loader step)
-    transform = A.Compose([
-        A.Resize(Config.IMG_SIZE, Config.IMG_SIZE), 
-        A.Normalize(mean=Config.MEAN, std=Config.STD),
-        ToTensorV2()
-    ])
-    
+    transform = A.Compose(
+        [
+            A.Resize(Config.IMG_SIZE, Config.IMG_SIZE),
+            A.Normalize(mean=Config.MEAN, std=Config.STD),
+            ToTensorV2(),
+        ]
+    )
+
     transformed = transform(image=smart_resized_img)
-    tensor_img = transformed['image']
+    tensor_img = transformed["image"]
 
     # Denormalize for viewing
     mean = np.array(Config.MEAN)
@@ -47,25 +52,34 @@ def plot_full_preprocessing():
 
     # Original
     axes[0].imshow(image_rgb)
-    axes[0].set_title(f'1. Original Cropped Image\nShape: {image_rgb.shape}', fontsize=12, pad=10)
-    axes[0].axis('off')
+    axes[0].set_title(f"1. Original Cropped Image\nShape: {image_rgb.shape}", fontsize=12, pad=10)
+    axes[0].axis("off")
 
     # Smart Resized (Alpha Blending)
     axes[1].imshow(smart_resized_img)
-    axes[1].set_title(f'2. Smart Resize (Alpha Blending)\nShape: {smart_resized_img.shape}', fontsize=12, pad=10)
-    axes[1].axis('off')
+    axes[1].set_title(
+        f"2. Smart Resize (Alpha Blending)\nShape: {smart_resized_img.shape}", fontsize=12, pad=10
+    )
+    axes[1].axis("off")
 
     # Fully Preprocessed (Normalized)
     axes[2].imshow(denormalized_img)
-    axes[2].set_title(f'3. Final Tensor (Norm -> Denorm)\nShape: {tensor_img.shape}', fontsize=12, pad=10)
-    axes[2].axis('off')
+    axes[2].set_title(
+        f"3. Final Tensor (Norm -> Denorm)\nShape: {tensor_img.shape}", fontsize=12, pad=10
+    )
+    axes[2].axis("off")
 
-    plt.suptitle(f"End-to-End Preprocessing Pipeline Visualization\n{os.path.basename(image_path)}", fontsize=15, y=0.98)
+    plt.suptitle(
+        f"End-to-End Preprocessing Pipeline Visualization\n{os.path.basename(image_path)}",
+        fontsize=15,
+        y=0.98,
+    )
     plt.tight_layout()
-    
-    output_path = '/home/dunhan/PycharmProjects/Thesis/full_preprocess_visualization.png'
-    plt.savefig(output_path, dpi=300, bbox_inches='tight')
+
+    output_path = "/home/dunhan/PycharmProjects/Thesis/full_preprocess_visualization.png"
+    plt.savefig(output_path, dpi=300, bbox_inches="tight")
     print(f"Plot saved to {output_path}")
+
 
 if __name__ == "__main__":
     plot_full_preprocessing()

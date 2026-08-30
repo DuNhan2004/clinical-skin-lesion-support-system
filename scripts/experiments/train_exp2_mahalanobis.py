@@ -1,40 +1,41 @@
+import os
 import sys
-import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 
-import os
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+
+
 import torch
 from tqdm import tqdm
 
-from models import Baseline2_MetricLearning
 from config import Config
+from models import Baseline2_MetricLearning
 from pipeline import get_standard_dataloaders
 
 
-def compute_mahalanobis_parameters(train_loader, margin_tune, device='cuda'):
-    print(f"\n⏳ Đang trích xuất đặc trưng từ tập Train để tính toán thống kê Mahalanobis...")
+def compute_mahalanobis_parameters(train_loader, margin_tune, device="cuda"):
+    print("\nExtracting features from Train set to calculate Mahalanobis statistics...")
 
-    # Khởi tạo mô hình
+    # Initialize model
     model = Baseline2_MetricLearning(num_classes=9, feat_dim=1024).to(device)
-    weight_path = os.path.join(Config.CHECKPOINT_DIR, f'EXP2_Metric_Margin_{margin_tune}_best.pth')
+    weight_path = os.path.join(Config.CHECKPOINT_DIR, f"EXP2_Metric_Margin_{margin_tune}_best.pth")
 
     if not os.path.exists(weight_path):
-        print(f"⚠️ Không tìm thấy pre-trained weights tại {weight_path}!")
+        print(f"Pre-trained weights not found at {weight_path}!")
         return None
 
-    # Load weights tốt nhất (Không train lại)
+    # Load best weights (Do not retrain)
     checkpoint = torch.load(weight_path, map_location=device, weights_only=True)
-    model.load_state_dict(checkpoint['model_state_dict'])
+    model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
 
     all_features = []
     all_labels = []
 
-    # Quét Train Loader (Chỉ chứa 8 ID Classes)
+    # Scan Train Loader (Contains only 8 ID Classes)
     with torch.no_grad():
         for images, labels_str, _ in tqdm(train_loader, desc="Extracting Train Features"):
             images = images.to(device)
-            labels = [Config.CLASS_MAP[l] for l in labels_str]
+            labels = [Config.CLASS_MAP[label] for label in labels_str]
 
             features, _ = model(images)
             all_features.append(features.cpu())
@@ -44,7 +45,7 @@ def compute_mahalanobis_parameters(train_loader, margin_tune, device='cuda'):
     all_labels = torch.tensor(all_labels)
 
     # ========================================================
-    # 1. TÍNH CLASS-CONDITIONAL MEANS (8 ID Classes)
+    # 1. CALCULATE CLASS-CONDITIONAL MEANS (8 ID Classes)
     # ========================================================
     num_id_classes = 8
     means = torch.zeros((num_id_classes, all_features.shape[1]), dtype=torch.float32)
@@ -55,11 +56,11 @@ def compute_mahalanobis_parameters(train_loader, margin_tune, device='cuda'):
             means[c] = class_feats.mean(dim=0)
 
     # ========================================================
-    # 2. TÍNH TIED COVARIANCE & PRECISION MATRIX (Shared)
+    # 2. CALCULATE TIED COVARIANCE & PRECISION MATRIX (Shared)
     # ========================================================
-    print("⏳ Đang tính toán Ma trận Hiệp phương sai (Tied Covariance) và Precision Matrix...")
+    print("Calculating Tied Covariance and Precision Matrix...")
 
-    # Tính đặc trưng đã căn giữa (X - Mu_c)
+    # Calculate centered features (X - Mu_c)
     centered_features = all_features.clone()
     for c in range(num_id_classes):
         mask = all_labels == c
@@ -70,27 +71,26 @@ def compute_mahalanobis_parameters(train_loader, margin_tune, device='cuda'):
     # Tied Covariance Matrix
     cov_matrix = (centered_features.T @ centered_features) / N
 
-    # Cộng Epsilon (Jitter) để đảm bảo Stability số học khi nghịch đảo
+    # Add Epsilon (Jitter) to ensure numerical Stability during inversion
     epsilon = 1e-6
     cov_matrix += epsilon * torch.eye(cov_matrix.shape[0])
 
-    # Precision Matrix = Nghịch đảo của Covariance Matrix
+    # Precision Matrix = Inverse of Covariance Matrix
     precision_matrix = torch.linalg.inv(cov_matrix)
 
     # ========================================================
-    # 3. LƯU THỐNG KÊ (MEANS & PRECISION)
+    # 3. SAVE STATISTICS (MEANS & PRECISION)
     # ========================================================
-    stats_path = os.path.join(Config.CHECKPOINT_DIR, f'mahalanobis_stats_margin_{margin_tune}.pt')
-    torch.save({
-        'means': means,
-        'precision': precision_matrix
-    }, stats_path)
+    stats_path = os.path.join(Config.CHECKPOINT_DIR, f"mahalanobis_stats_margin_{margin_tune}.pt")
+    torch.save({"means": means, "precision": precision_matrix}, stats_path)
 
-    print(f"✅ Đã lưu Mahalanobis Means và Precision Matrix tại {stats_path}")
+    print(f"Successfully saved Mahalanobis Means and Precision Matrix at {stats_path}")
     return stats_path
 
 
 if __name__ == "__main__":
-    # Chỉ gọi train_loader vì ta tính thống kê ID
+    # Only call train_loader because we calculate ID statistics
     train_loader, _ = get_standard_dataloaders()
-    compute_mahalanobis_parameters(train_loader, margin_tune=Config.EXP2_MARGIN, device=Config.DEVICE)
+    compute_mahalanobis_parameters(
+        train_loader, margin_tune=Config.EXP2_MARGIN, device=Config.DEVICE
+    )

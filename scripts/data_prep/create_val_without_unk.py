@@ -1,21 +1,22 @@
+import os
 import sys
-import os
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 
-import os
-import pandas as pd
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../..")))
+
 import shutil
+
+import pandas as pd
 from tqdm import tqdm
 
 
 def create_val_filtered():
     # ==========================================
-    # 1. CẤU HÌNH ĐƯỜNG DẪN
+    # 1. PATH CONFIGURATION
     # ==========================================
     base_dir = r"E:\pre-thesis\data\2019\dataset_33545_2587_8238_UNK_cropped"
     source_dir = os.path.join(base_dir, "val")
 
-    # Đổi tên thư mục đích để phản ánh việc lọc cả UNK và NV
+    # Rename destination directory to reflect filtering of UNK and NV
     dest_dir = os.path.join(base_dir, "val_filtered_UNK_NV")
 
     os.makedirs(dest_dir, exist_ok=True)
@@ -26,53 +27,56 @@ def create_val_filtered():
     dest_csv = os.path.join(dest_dir, "val.csv")
     dest_meta = os.path.join(dest_dir, "val_metadata.csv")
 
-    print(f"📂 Đang đọc dữ liệu từ: {source_dir}")
+    print(f" Reading data from: {source_dir}")
 
     # ==========================================
-    # 2. XỬ LÝ FILE CSV
+    # 2. PROCESS CSV FILE
     # ==========================================
     df_val = pd.read_csv(source_csv)
     df_meta = pd.read_csv(source_meta)
 
-    # BƯỚC 2.1: LỌC BỎ HOÀN TOÀN LỚP UNK
-    df_val_no_unk = df_val[df_val['UNK'] == 0.0].copy()
+    # STEP 2.1: COMPLETELY FILTER OUT UNK CLASS
+    df_val_no_unk = df_val[df_val["UNK"] == 0.0].copy()
 
-    # BƯỚC 2.2: GIẢM 40% LỚP NV (Seed = 42)
-    # Tách riêng tập chứa NV và tập không chứa NV
-    df_nv = df_val_no_unk[df_val_no_unk['NV'] == 1.0]
-    df_other_classes = df_val_no_unk[df_val_no_unk['NV'] == 0.0]
+    # STEP 2.2: REDUCE 40% OF NV CLASS (Seed = 42)
+    # Separate sets with and without NV
+    df_nv = df_val_no_unk[df_val_no_unk["NV"] == 1.0]
+    df_other_classes = df_val_no_unk[df_val_no_unk["NV"] == 0.0]
 
     nv_original_count = len(df_nv)
 
-    # Giữ lại 60% dữ liệu lớp NV (tức là xóa 40%)
+    # Keep 60% of NV class data (i.e., remove 40%)
     df_nv_kept = df_nv.sample(frac=0.6, random_state=42)
     nv_kept_count = len(df_nv_kept)
 
     print(
-        f"📉 Lớp NV: Ban đầu có {nv_original_count} ảnh -> Giữ lại {nv_kept_count} ảnh (Đã xóa {nv_original_count - nv_kept_count} ảnh).")
+        f" NV Class: Originally {nv_original_count} images -> Kept {nv_kept_count} images (Removed {nv_original_count - nv_kept_count} images)."
+    )
 
-    # Gộp lại dữ liệu đã lọc (các lớp khác + lớp NV đã giảm)
+    # Combine filtered data (other classes + reduced NV class)
     df_val_final = pd.concat([df_other_classes, df_nv_kept])
 
-    # (Tùy chọn) Xáo trộn lại thứ tự các dòng để NV không bị dồn xuống cuối cùng
+    # (Optional) Shuffle row order so NV is not pushed to the end
     df_val_final = df_val_final.sample(frac=1.0, random_state=42).reset_index(drop=True)
 
-    # Lấy danh sách ID ảnh cuối cùng
-    valid_image_ids = df_val_final['image'].tolist()
+    # Get final image ID list
+    valid_image_ids = df_val_final["image"].tolist()
 
-    # BƯỚC 2.3: ĐỒNG BỘ METADATA
-    df_meta_final = df_meta[df_meta['image'].isin(valid_image_ids)].copy()
+    # STEP 2.3: SYNC METADATA
+    df_meta_final = df_meta[df_meta["image"].isin(valid_image_ids)].copy()
 
-    # Lưu CSV
+    # Save CSV
     df_val_final.to_csv(dest_csv, index=False)
     df_meta_final.to_csv(dest_meta, index=False)
 
-    print(f"✅ Đã xử lý xong CSV. Tổng ảnh ban đầu: {len(df_val)} | Tổng ảnh cuối cùng: {len(df_val_final)}")
+    print(
+        f" CSV processed. Total original images: {len(df_val)} | Total final images: {len(df_val_final)}"
+    )
 
     # ==========================================
-    # 3. COPY ẢNH SANG THƯ MỤC MỚI
+    # 3. COPY IMAGES TO NEW DIRECTORY
     # ==========================================
-    print(f"⏳ Đang copy {len(valid_image_ids)} ảnh sang thư mục {dest_dir}...")
+    print(f" Copying {len(valid_image_ids)} images to directory {dest_dir}...")
 
     missing_images = []
 
@@ -87,9 +91,11 @@ def create_val_filtered():
             missing_images.append(img_name)
 
     if missing_images:
-        print(f"\n⚠️ Cảnh báo: Không tìm thấy {len(missing_images)} ảnh trong thư mục gốc. Ví dụ: {missing_images[:5]}")
+        print(
+            f"\n Warning: Not found {len(missing_images)} images in source directory. Example: {missing_images[:5]}"
+        )
     else:
-        print("\n🎉 Hoàn tất quá trình lọc dữ liệu!")
+        print("\n Data filtering process completed!")
 
 
 if __name__ == "__main__":
